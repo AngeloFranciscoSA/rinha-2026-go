@@ -1,0 +1,9 @@
+bin/
+data/*.bin
+data/*.gz
+data/*.json
+data/hnsw*/
+*.test
+*.out
+.idea/
+.claude-usage.jsonl

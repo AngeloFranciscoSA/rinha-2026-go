@@ -1,0 +1,65 @@
+name: rinha-2026-go
+
+# Topologia: nginx (9999) → [api1, api2] (8080)
+#
+# Limites Rinha: 1 CPU, 350MB RAM total.
+# Distribuição:
+#   nginx : 0.10 CPU,  30 MB
+#   api1  : 0.45 CPU, 160 MB   ← Go binário ~10MB + dataset ~160MB (page cache compartilhado)
+#   api2  : 0.45 CPU, 160 MB
+#   TOTAL : 1.00 CPU, 350 MB ✓
+#
+# O mmap do vectors.bin é compartilhado pelo kernel entre api1 e api2.
+# Cada container vê 160MB de RSS, mas em RAM física é APENAS 160MB único.
+
+services:
+  api1:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: rinha-2026-go:latest
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+      KNN_BACKEND: ${KNN_BACKEND:-hnsw}
+      HNSW_DIR: /data/hnsw
+      HNSW_EF_SEARCH: "50"
+    volumes:
+      - ./data:/data:ro
+    mem_limit: 160m
+    cpus: 0.45
+    networks: [rinha]
+
+  api2:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: rinha-2026-go:latest
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+      KNN_BACKEND: ${KNN_BACKEND:-hnsw}
+      HNSW_DIR: /data/hnsw
+      HNSW_EF_SEARCH: "50"
+    volumes:
+      - ./data:/data:ro
+    mem_limit: 160m
+    cpus: 0.45
+    networks: [rinha]
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "9999:9999"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api1
+      - api2
+    mem_limit: 30m
+    cpus: 0.10
+    networks: [rinha]
+
+networks:
+  rinha:
+    driver: bridge
